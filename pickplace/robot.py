@@ -180,7 +180,8 @@ class PickPlace:
             return self.grasp_source(self.m, self.d), None
         depth = self.cam.depth(self.d)
         pts = self.cam.to_world(depth, self.d)
-        return detect(pts), depth
+        # no confidence score from PCA, so start with the object nearest the robot
+        return sorted(detect(pts), key=lambda e: float(np.linalg.norm(e.center[:2]))), depth
 
     def body_pos(self, name: str) -> np.ndarray:
         return self.d.xpos[self.m.body(name).id].copy()
@@ -204,8 +205,7 @@ class PickPlace:
         dets, _ = self.look()
         if not dets:
             return None
-        base = np.zeros(2)
-        det = min(dets, key=lambda e: np.linalg.norm(e.center[:2] - base))
+        det = dets[0]   # grasp sources return their grasps best first
         name = self.match(det, remaining)
         res = PickResult(object=name, detected=True)
         wall0, tray0 = self.wall_hits, self.tray_hits
@@ -287,7 +287,10 @@ class PickPlace:
         self.linear(place, place_yaw, vmax=0.4)
         self.carrying = None  # from here the object resting in the tray is expected
         # open only a little: wide open fingers would hit the tray rim or a neighbour
-        self.gripper(min(OPEN, det.width / 2 + 0.008), 250)
+        # read where the fingers are now (they stopped on the object) and open 8 mm more,
+        # so the release does not depend on the camera's width estimate
+        held = float(self.d.qpos[self.m.jnt_qposadr[self.m.joint("fl").id]])
+        self.gripper(min(OPEN, held + 0.008), 250)
         self.checker.carry(None)
         self.linear(place + [0, 0, 0.12], place_yaw)
         self.gripper(OPEN, 60)
