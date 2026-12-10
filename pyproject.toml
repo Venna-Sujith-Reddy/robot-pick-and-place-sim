@@ -1,0 +1,8 @@
+[project]
+name = "pickplace"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["mujoco>=3.1", "numpy", "scipy", "imageio", "imageio-ffmpeg", "pillow"]
+
+[tool.pytest.ini_options]
+markers = ["slow: runs a full simulated episode (a few seconds)"]
